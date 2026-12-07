@@ -1,0 +1,45 @@
+# 只把下面的 location 合并到已批准的年年卡 HTTPS server。其他 server/location 不变。
+# 两个 upstream 地址均为本机演示值。生产须沿用该入口的来源限制，并替换为各自内部上游。
+location ^~ /internal/supplier-callback-routes/ {
+    return 404;
+}
+
+location = /api/szNotifyUrl {
+    error_page 418 = @sz_card_existing_ingress;
+    if ($host != api.kalaiwang.com) { return 418; }
+    if ($request_method != POST) { return 418; }
+    # Nginx 的精确 location 使用规范化 URI；年年卡 POST 别名不能绕过双查落到旧处理器。
+    if ($request_uri !~ "^/api/szNotifyUrl([?]|$)") { return 400; }
+
+    client_max_body_size 1m;
+    proxy_http_version 1.1;
+    proxy_pass_request_headers off;
+    proxy_set_header Host $proxy_host;
+    proxy_set_header Connection "";
+    proxy_set_header Content-Type $http_content_type;
+    proxy_set_header Content-Encoding $http_content_encoding;
+    proxy_set_header trace-id $request_id;
+    proxy_request_buffering on;
+    proxy_next_upstream off;
+    proxy_intercept_errors off;
+    proxy_redirect off;
+    gzip off;
+    # 仅用于本机演练；生产按供应商等待、尾延迟与回程余量重新核定。
+    proxy_connect_timeout 1s;
+    proxy_send_timeout 4s;
+    proxy_read_timeout 4s;
+    proxy_pass http://127.0.0.1:8080;
+}
+
+# 卡管 MVC 还可能把尾斜杠和路径参数映射到原处理器。放在通用正则前，不被通用 ^~ /api/ 抢占。
+location ~ "^/+api(?:;[^/]*)?/+szNotifyUrl(?:;[^/]*)?/*$" {
+    error_page 418 = @sz_card_existing_ingress;
+    if ($host != api.kalaiwang.com) { return 418; }
+    if ($request_method != POST) { return 418; }
+    return 400;
+}
+
+location @sz_card_existing_ingress {
+    # 合并前改为该 vhost 未改动前的上游及代理参数；不指向新增 Proxy。
+    proxy_pass http://127.0.0.1:8081;
+}

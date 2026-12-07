@@ -1,0 +1,20 @@
+spring:
+  application:
+    name: supplier-callback-proxy
+server:
+  address: 127.0.0.1
+  forward-headers-strategy: none
+logging:
+  structured:
+    format:
+      console: logstash
+proxy:
+  cardshop:
+    origin: ${CARD_SHOP_ORIGIN:}
+    route-token: ${CARD_SHOP_SZ_CARD_ROUTE_TOKEN:}
+  supply-hub:
+    origin: ${SUPPLY_HUB_ORIGIN:}
+    route-token: ${SUPPLY_HUB_SZ_CARD_ROUTE_TOKEN:}
+  lookup-timeout-ms: ${LOOKUP_TIMEOUT_MS:0}
+  forward-timeout-ms: ${FORWARD_TIMEOUT_MS:0}
+  max-inflight: ${MAX_INFLIGHT:0}
